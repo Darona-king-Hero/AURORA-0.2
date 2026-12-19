@@ -3,9 +3,11 @@ services:
     name: aurora-j2me
     runtime: python
     plan: free
-    buildCommand: "python -m compileall -q ."
+    buildCommand: "bash scripts/install_cfr.sh && python -m compileall -q ."
     startCommand: "python server.py"
     healthCheckPath: /api/health
     envVars:
       - key: AURORA_TOKEN
         generateValue: true
+      - key: CFR_JAR
+        value: .tools/cfr-0.152.jar
