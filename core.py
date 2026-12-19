@@ -237,16 +237,25 @@ class Store:
                                           cwd=work)
                     (work / "cfr.log").write_text(proc.stdout + "\n" + proc.stderr)
                     log(f"CFR exit code: {proc.returncode}")
-                    if proc.returncode == 0:
+                    source_files = list(out.rglob("*.java"))
+                    if proc.returncode == 0 and source_files:
                         zipout = work / "decompiled_source.zip"
                         with zipfile.ZipFile(zipout, "w", zipfile.ZIP_DEFLATED) as z:
                             for f in out.rglob("*"):
                                 if f.is_file(): z.write(f, f.relative_to(out))
                         art2 = self.artifact(meta["id"], zipout, "decompiled_source.zip")
+                        log(f"CFR generated {len(source_files)} Java source files.")
                         return {"ok": True, "inspection": report, "artifacts": [art, art2],
-                                "decompiler": "CFR", "exit_code": proc.returncode}
+                                "decompiler": "CFR", "exit_code": proc.returncode,
+                                "source_recovered": True, "source_file_count": len(source_files)}
+                    reason = ("CFR completed without producing Java source files."
+                              if proc.returncode == 0 else
+                              f"CFR failed with exit code {proc.returncode}.")
+                    log(reason)
                     return {"ok": False, "inspection": report, "artifacts": [art],
-                            "decompiler": "CFR", "exit_code": proc.returncode}
+                            "decompiler": "CFR", "exit_code": proc.returncode,
+                            "source_recovered": False, "source_file_count": len(source_files),
+                            "reason": reason}
                 reason = "CFR_JAR/Java chưa được cấu hình; chỉ hoàn tất kiểm tra JAR, chưa tạo mã nguồn."
                 log(reason)
                 return {
