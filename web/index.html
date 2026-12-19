@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111827"><title>AURORA 0.2 — J2ME Workbench</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui;background:#0b1020;color:#e5e7eb}*{box-sizing:border-box}
+body{margin:0}header{padding:18px 5vw;background:#111827;border-bottom:1px solid #293449;display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:21px;margin:0}small,.muted{color:#9ca3af}.wrap{max-width:1000px;margin:auto;padding:20px}
+.panel{background:#141d30;border:1px solid #293449;border-radius:14px;padding:16px;margin:14px 0}
+input,button,select,textarea{font:inherit;border-radius:9px;padding:11px;border:1px solid #3b4a64;background:#0c1425;color:#e5e7eb;max-width:100%}
+button{background:#2456a6;border:0;cursor:pointer;font-weight:600}button:disabled{opacity:.5}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:9px}
+.action{background:#0c1425;border:1px solid #293449;border-radius:10px;padding:12px}
+.action label{display:flex;gap:8px;align-items:center}.action input{width:auto}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080d18;padding:12px;border-radius:9px;max-height:340px;overflow:auto}
+.item{padding:11px 0;border-bottom:1px solid #293449}.pill{font-size:12px;border-radius:20px;padding:3px 8px;background:#26354d}
+a{color:#93c5fd}#status{min-height:24px;color:#a7f3d0}
+@media(max-width:520px){header{align-items:flex-start;flex-direction:column}.wrap{padding:12px}}
+</style></head><body>
+<header><div><h1>✦ AURORA 0.2</h1><small>J2ME Game JAR Workbench</small></div><span class="pill">Android Control</span></header>
+<main class="wrap">
+<section class="panel"><h2>Máy chủ</h2><div class="row"><input id="token" type="password" placeholder="API token (AURORA_TOKEN)"><button id="save">Lưu token</button></div><p class="muted">Token được lưu trên trình duyệt thiết bị này. Chỉ kết nối qua mạng tin cậy/HTTPS.</p><div id="status"></div></section>
+<section class="panel"><h2>1. Nạp game JAR</h2><div class="row"><input id="jar" type="file" accept=".jar,application/java-archive"><button id="upload">Tải JAR lên</button></div></section>
+<section class="panel"><h2>2. Dự án</h2><div class="row"><select id="projects"><option value="">Chọn dự án</option></select><button id="refresh">Làm mới</button></div><div id="projectInfo" class="muted"></div></section>
+<section class="panel"><h2>3. Tác vụ</h2><div class="grid">
+<div class="action"><label><input type="radio" name="action" value="inspect" checked> Inspect</label><small>Phân tích JAR</small></div>
+<div class="action"><label><input type="radio" name="action" value="decompile"> Decompile</label><small>Khôi phục source</small></div>
+<div class="action"><label><input type="radio" name="action" value="edit"> Edit</label><small>Thay tài nguyên</small></div>
+<div class="action"><label><input type="radio" name="action" value="build"> Build</label><small>Đóng gói JAR</small></div>
+<div class="action"><label><input type="radio" name="action" value="test"> Test</label><small>Kiểm tra tĩnh/runtime</small></div>
+<div class="action"><label><input type="radio" name="action" value="recover"> Recover</label><small>Gói khôi phục</small></div>
+<div class="action"><label><input type="radio" name="action" value="research"> Research</label><small>Ghi thử nghiệm</small></div>
+</div><p class="muted">Edit/Build hiện hỗ trợ thay tài nguyên bằng JSON base64; chưa biên dịch Java hoặc preverify tự động.</p>
+<textarea id="options" rows="4" style="width:100%" placeholder='Tùy chọn JSON, ví dụ research: {"hypothesis":"...","method":"..."}'></textarea>
+<button id="run">Chạy tác vụ</button></section>
+<section class="panel"><h2>4. Tiến trình & kết quả</h2><div id="jobInfo" class="muted">Chưa có tác vụ.</div><pre id="logs">Log sẽ xuất hiện tại đây.</pre><div id="artifacts"></div></section>
+<section class="panel"><h2>Giới hạn quan trọng</h2><p class="muted">Decompile cần CFR được cấu hình trên máy chủ. Build hiện là resource repack, không phải compile/preverify. Test emulator chỉ chạy khi quản trị viên cấu hình emulator. Mỗi bản build phải được thử trên đúng emulator/thiết bị đích.</p></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);let selectedProject="",poller=null;
+$("token").value=localStorage.getItem("aurora_token")||"";
+$("save").onclick=()=>{localStorage.setItem("aurora_token",$("token").value.trim());msg("Đã lưu token trên trình duyệt.")};
+function msg(s){$("status").textContent=s}
+async function api(path,opt={}){let h=opt.headers||{};h.Authorization="Bearer "+(localStorage.getItem("aurora_token")||"");if(opt.body && !(opt.body instanceof FormData))h["Content-Type"]="application/json";let r=await fetch(path,{...opt,headers:h});let d=await r.json().catch(()=>({error:"Invalid server response"}));if(!r.ok)throw Error(d.error||r.status);return d}
+async function refresh(){try{let d=await api("/api/projects");$("projects").innerHTML='<option value="">Chọn dự án</option>'+d.projects.map(p=>`<option value="${p.id}">${esc(p.name)} · ${p.id.slice(0,6)}</option>`).join("");msg("Đã kết nối máy chủ.");}catch(e){msg(e.message)}}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+$("refresh").onclick=refresh;
+$("projects").onchange=()=>{selectedProject=$("projects").value;$("projectInfo").textContent=selectedProject?"Project ID: "+selectedProject:"";};
+$("upload").onclick=async()=>{let f=$("jar").files[0];if(!f)return msg("Chọn file JAR trước.");let fd=new FormData();fd.append("jar",f);try{let d=await api("/api/projects",{method:"POST",body:fd});selectedProject=d.project.id;await refresh();$("projects").value=selectedProject;$("projects").dispatchEvent(new Event("change"));msg("Đã tải JAR lên.");}catch(e){msg(e.message)}};
+$("run").onclick=async()=>{if(!selectedProject)return msg("Chọn hoặc tải lên một dự án.");let action=document.querySelector('input[name="action"]:checked').value;let opts={};try{opts=JSON.parse($("options").value||"{}")}catch(e){return msg("JSON tùy chọn không hợp lệ.")}try{let d=await api(`/api/projects/${selectedProject}/jobs`,{method:"POST",body:JSON.stringify({...opts,action})});track(d.job.id);msg("Đã gửi tác vụ.");}catch(e){msg(e.message)}};
+function track(id){if(poller)clearInterval(poller);poller=setInterval(async()=>{try{let j=await api("/api/jobs/"+id);$("jobInfo").innerHTML=`Job <b>${id}</b> · <span class="pill">${j.status}</span>`;$("logs").textContent=(j.logs||[]).map(x=>new Date(x.time*1000).toLocaleTimeString()+"  "+x.message).join("\\n")||"Đang chờ...";if(j.result){$("artifacts").innerHTML=(j.result.artifacts||[]).map(a=>`<div class="item">${esc(a.name)} · ${a.size} bytes — <a href="/api/artifacts/${a.id}" target="_blank">Tải xuống</a></div>`).join("");}if(["completed","failed"].includes(j.status))clearInterval(poller)}catch(e){clearInterval(poller);msg(e.message)}},1200)}
+refresh();
+</script></body></html>
