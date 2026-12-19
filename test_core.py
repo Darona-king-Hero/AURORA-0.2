@@ -40,6 +40,54 @@ class CoreTests(unittest.TestCase):
             self.assertTrue(r["is_likely_midlet"])
             self.assertEqual(r["class_version_counts"], {"45": 1})
 
+    def _run_decompile_with_mock_cfr(self, produce_source):
+        with tempfile.TemporaryDirectory() as td:
+            store = Store(Path(td) / "data")
+            sample = Path(td) / "sample.jar"
+            cfr = Path(td) / "cfr.jar"
+            cfr.write_bytes(b"mock")
+            with zipfile.ZipFile(sample, "w") as z:
+                z.writestr(
+                    "META-INF/MANIFEST.MF",
+                    "Manifest-Version: 1.0\\r\\nMIDlet-1: Demo,,a.Main\\r\\n",
+                )
+                z.writestr("a/Main.class", b"\\xca\\xfe\\xba\\xbe\\x00\\x00\\x00\\x2d")
+            project = store.create_project("sample.jar", sample.read_bytes())
+            job = {
+                "id": "fedcba9876543210",
+                "project_id": project["id"],
+                "action": "decompile",
+                "options": {},
+                "logs": [],
+                "status": "running",
+            }
+            store._json_write(store.jobs / f'{job["id"]}.json', job)
+
+            def fake_cfr(cmd, **kwargs):
+                out = Path(cmd[cmd.index("--outputdir") + 1])
+                if produce_source:
+                    (out / "a").mkdir(parents=True, exist_ok=True)
+                    (out / "a" / "Main.java").write_text("class Main {}")
+                return type("Proc", (), {"returncode": 0, "stdout": "", "stderr": ""})()
+
+            with patch.dict(os.environ, {"CFR_JAR": str(cfr)}):
+                with patch("core.subprocess.run", side_effect=fake_cfr):
+                    return store.run_job(job)
+
+    def test_decompile_requires_java_source_output(self):
+        result = self._run_decompile_with_mock_cfr(True)
+        self.assertTrue(result["ok"])
+        self.assertTrue(result["source_recovered"])
+        self.assertEqual(result["source_file_count"], 1)
+        self.assertEqual(len(result["artifacts"]), 2)
+
+    def test_decompile_zero_exit_without_source_is_failure(self):
+        result = self._run_decompile_with_mock_cfr(False)
+        self.assertFalse(result["ok"])
+        self.assertFalse(result["source_recovered"])
+        self.assertEqual(result["source_file_count"], 0)
+        self.assertEqual(len(result["artifacts"]), 1)
+
     def test_decompile_without_cfr_fails_truthfully(self):
         with tempfile.TemporaryDirectory() as td:
             store = Store(Path(td) / "data")
