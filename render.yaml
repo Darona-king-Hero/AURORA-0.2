@@ -3,8 +3,8 @@ services:
     name: aurora-j2me
     runtime: python
     plan: free
-    buildCommand: "python -m compileall -q aurora_server"
-    startCommand: "python -m aurora_server --host 0.0.0.0 --port $PORT --data ./aurora-data"
+    buildCommand: "python -m compileall -q ."
+    startCommand: "python server.py"
     healthCheckPath: /api/health
     envVars:
       - key: AURORA_TOKEN
