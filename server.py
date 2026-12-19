@@ -16,7 +16,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def send_bytes(self, status, data, mime="application/json", headers=None):
         self.send_response(status); self.send_header("Content-Type", mime)
-        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Content-Length", str(len(data)
         self.send_header("X-Content-Type-Options", "nosniff")
         for k, v in (headers or {}).items(): self.send_header(k, v)
         self.end_headers(); self.wfile.write(data)
@@ -30,7 +30,7 @@ class Handler(BaseHTTPRequestHandler):
         return bool(self.token) and secrets.compare_digest(got, "Bearer " + self.token)
 
     def body(self):
-        n = int(self.headers.get("Content-Length", "0"))
+        n = int(self.headers.get("Content-Length", "0")
         if n < 0 or n > MAX_UPLOAD + 1024*1024: raise ValueError("Request body too large.")
         return self.rfile.read(n)
 
