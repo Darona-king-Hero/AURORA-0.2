@@ -1,5 +1,6 @@
 import os
 import secrets
+import time
 from typing import Optional
 
 import requests
@@ -56,6 +57,38 @@ def backend(method: str, path: str, *, params=None, json=None, files=None):
             detail = "AURORA backend request failed"
         raise HTTPException(r.status_code, detail)
     return r, content_type
+
+@app.get("/v1/diagnostics")
+def diagnostics(authorization: Optional[str] = Header(default=None)):
+    """Verify connector auth and authenticated access to the AURORA projects API.
+
+    Never returns credentials or project contents; only sanitized status metadata.
+    """
+    authorize(authorization)
+    if not AURORA_URL or not AURORA_TOKEN:
+        return {"ok": False, "connector_auth": "accepted",
+                "backend_configured": False, "backend_reachable": False,
+                "backend_auth": "not_tested", "reason": "backend_not_configured"}
+    started = time.monotonic()
+    try:
+        r = requests.get(AURORA_URL + "/api/projects",
+            headers={"Authorization": "Bearer " + AURORA_TOKEN}, timeout=TIMEOUT)
+        elapsed_ms = round((time.monotonic() - started) * 1000)
+    except requests.RequestException as exc:
+        return {"ok": False, "connector_auth": "accepted",
+                "backend_configured": True, "backend_reachable": False,
+                "backend_auth": "unknown", "reason": type(exc).__name__}
+    status = r.status_code
+    if status == 401 or status == 403:
+        auth_state = "rejected"
+    elif 200 <= status < 300:
+        auth_state = "accepted"
+    else:
+        auth_state = "not_confirmed"
+    return {"ok": 200 <= status < 300, "connector_auth": "accepted",
+            "backend_configured": True, "backend_reachable": True,
+            "backend_http_status": status, "backend_auth": auth_state,
+            "latency_ms": elapsed_ms}
 
 @app.get("/v1/projects")
 def list_projects(authorization: Optional[str] = Header(default=None)):
