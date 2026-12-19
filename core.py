@@ -247,9 +247,17 @@ class Store:
                                 "decompiler": "CFR", "exit_code": proc.returncode}
                     return {"ok": False, "inspection": report, "artifacts": [art],
                             "decompiler": "CFR", "exit_code": proc.returncode}
-                log("CFR_JAR/Java not configured; decompile inspection completed, source recovery skipped.")
-                return {"ok": True, "inspection": report, "artifacts": [art],
-                        "decompiler": "not_configured"}
+                reason = "CFR_JAR/Java chưa được cấu hình; chỉ hoàn tất kiểm tra JAR, chưa tạo mã nguồn."
+                log(reason)
+                return {
+                    "ok": False,
+                    "decompile_status": "not_configured",
+                    "source_recovered": False,
+                    "reason": reason,
+                    "inspection": report,
+                    "artifacts": [art],
+                    "decompiler": "not_configured"
+                }
             if action == "test":
                 checks = {"zip_integrity": report["valid_zip"],
                           "manifest_present": bool(report.get("manifest")),
