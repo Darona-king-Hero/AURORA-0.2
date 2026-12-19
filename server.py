@@ -9,7 +9,7 @@ from core import Store, MAX_UPLOAD
 class Handler(BaseHTTPRequestHandler):
     store = None
     token = None
-    web_root = Path(__file__).resolve().parent.parent / "web"
+    web_root = Path(__file__).resolve().parent
 
     def log_message(self, fmt, *args):
         print("[AURORA]", fmt % args)
@@ -104,3 +104,11 @@ def serve(host="127.0.0.1", port=8765, data="./aurora-data"):
     server = ThreadingHTTPServer((host, port), Handler)
     print(f"AURORA 0.2 listening on http://{host}:{port}")
     server.serve_forever()
+    rint(f"AURORA 0.2 listening on http://{host}:{port}")
+    server.serve_forever((
+        if __name__ == "__main__":
+    serve(
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", "8765")),
+        data="./aurora-data"
+    )
