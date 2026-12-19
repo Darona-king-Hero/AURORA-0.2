@@ -5,9 +5,7 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
-from aurora_server.core import (
-    Store, inspect_jar, parse_manifest, safe_member, class_version
-)
+from core import Store, inspect_jar, parse_manifest, safe_member, class_version
 
 
 class CoreTests(unittest.TestCase):
