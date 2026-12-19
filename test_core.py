@@ -1,4 +1,5 @@
 import os
+import shutil
 import tempfile
 import unittest
 import zipfile
@@ -87,6 +88,53 @@ class CoreTests(unittest.TestCase):
         self.assertFalse(result["source_recovered"])
         self.assertEqual(result["source_file_count"], 0)
         self.assertEqual(len(result["artifacts"]), 1)
+
+    @unittest.skipUnless(
+        os.environ.get("CFR_JAR") and Path(os.environ["CFR_JAR"]).is_file()
+        and shutil.which("java") and shutil.which("javac"),
+        "Real CFR integration requires CFR_JAR, java, and javac",
+    )
+    def test_decompile_with_real_cfr(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            source_dir = root / "src"
+            classes_dir = root / "classes"
+            source_dir.mkdir()
+            classes_dir.mkdir()
+            java_source = source_dir / "Hello.java"
+            java_source.write_text(
+                "public class Hello { public static String message() { return \"AURORA\"; } }",
+                encoding="utf-8",
+            )
+            import subprocess
+            subprocess.run(
+                ["javac", "-d", str(classes_dir), str(java_source)],
+                check=True, capture_output=True, text=True,
+            )
+            jar_path = root / "hello.jar"
+            with zipfile.ZipFile(jar_path, "w") as archive:
+                archive.write(classes_dir / "Hello.class", "Hello.class")
+
+            store = Store(root / "data")
+            project = store.create_project("hello.jar", jar_path.read_bytes())
+            job = {
+                "id": "1234567890abcdef",
+                "project_id": project["id"],
+                "action": "decompile",
+                "options": {},
+                "logs": [],
+                "status": "running",
+            }
+            store._json_write(store.jobs / f'{job["id"]}.json', job)
+            result = store.run_job(job)
+
+            self.assertTrue(result["ok"], result)
+            self.assertTrue(result["source_recovered"])
+            self.assertGreaterEqual(result["source_file_count"], 1)
+            _, artifact_path = store.get_artifact(result["artifacts"][1]["id"])
+            with zipfile.ZipFile(artifact_path) as archive:
+                java_files = [name for name in archive.namelist() if name.endswith(".java")]
+            self.assertIn("Hello.java", java_files)
 
     def test_decompile_without_cfr_fails_truthfully(self):
         with tempfile.TemporaryDirectory() as td:
