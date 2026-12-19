@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.parse import urlparse, unquote
 from email.parser import BytesParser
 from email.policy import default
-from .core import Store, MAX_UPLOAD
+from core import Store, MAX_UPLOAD
 
 class Handler(BaseHTTPRequestHandler):
     store = None
