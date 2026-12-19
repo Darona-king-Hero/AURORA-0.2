@@ -4,7 +4,7 @@ from typing import Optional
 
 import requests
 from fastapi import FastAPI, Header, HTTPException, UploadFile, File
-from fastapi.responses import Response
+from fastapi.responses import HTMLResponse, Response
 
 AURORA_URL = os.environ.get("AURORA_BASE_URL", "").rstrip("/")
 AURORA_TOKEN = os.environ.get("AURORA_TOKEN", "")
@@ -12,6 +12,18 @@ CONNECTOR_TOKEN = os.environ.get("CONNECTOR_TOKEN", "")
 TIMEOUT = (10, 240)
 
 app = FastAPI(title="AURORA Connector", version="0.1.0")
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def home():
+    return """<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AURORA Connector</title><style>
+:root{color-scheme:dark}body{margin:0;background:#101722;color:#e8eef7;font:16px system-ui,sans-serif}main{max-width:760px;margin:8vh auto;padding:28px}header{padding:28px;border:1px solid #334155;border-radius:18px;background:#172334}h1{margin:0 0 8px;font-size:clamp(30px,6vw,44px)}p{line-height:1.6;color:#bdc9d9}.tag{display:inline-block;padding:5px 10px;border-radius:99px;background:#174b3b;color:#9df0c8;font-size:13px}section{margin-top:22px;padding:20px;border:1px solid #334155;border-radius:14px;background:#151f2d}a{color:#8fc5ff;text-decoration:none}a:hover{text-decoration:underline}code{color:#d7e6ff;background:#26364a;padding:3px 6px;border-radius:5px}.links{display:grid;gap:12px}@media(max-width:600px){main{padding:16px;margin:2vh auto}}
+</style></head><body><main><header><span class="tag">REST API · Connector</span><h1>AURORA Connector</h1><p>Cổng kết nối bảo vệ giữa ứng dụng khách và máy chủ AURORA. Đây không phải giao diện phục hồi JAR; các thao tác API cần Bearer Token.</p></header>
+<section><h2>Trạng thái dịch vụ</h2><p>Xem tình trạng cấu hình của Connector tại <a href="/health">/health</a>. Endpoint này không tiết lộ token.</p></section>
+<section><h2>Tài liệu API</h2><div class="links"><a href="/docs">Mở API Explorer (Swagger UI) →</a><a href="/redoc">Mở tài liệu ReDoc →</a><a href="/openapi.json">OpenAPI schema →</a></div></section>
+<section><h2>Các thao tác chính</h2><p><code>GET /v1/projects</code> — liệt kê dự án</p><p><code>POST /v1/projects</code> — tải JAR lên (multipart field <code>jar</code>)</p><p><code>POST /v1/projects/{project_id}/jobs</code> — chạy tác vụ inspect, decompile, build, test, recover hoặc research</p><p><code>GET /v1/jobs/{job_id}</code> — xem trạng thái tác vụ</p><p>Mọi đường dẫn <code>/v1/*</code> yêu cầu header <code>Authorization: Bearer YOUR_CONNECTOR_TOKEN</code>. Không nhập token vào trang web công khai hoặc chia sẻ token trong ảnh chụp.</p></section>
+<footer><p>AURORA Connector · 0.1.0</p></footer></main></body></html>"""
 
 @app.get("/health")
 def health():
