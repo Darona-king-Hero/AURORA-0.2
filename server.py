@@ -16,7 +16,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def send_bytes(self, status, data, mime="application/json", headers=None):
         self.send_response(status); self.send_header("Content-Type", mime)
-        self.send_header("Content-Length", str(len(data)
+        self.send_header("Content-Length", str(len(data)))
         self.send_header("X-Content-Type-Options", "nosniff")
         for k, v in (headers or {}).items(): self.send_header(k, v)
         self.end_headers(); self.wfile.write(data)
