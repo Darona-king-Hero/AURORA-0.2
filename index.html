@@ -19,7 +19,7 @@ a{color:#93c5fd}#status{min-height:24px;color:#a7f3d0}
 </style></head><body>
 <header><div><h1>✦ AURORA 0.2</h1><small>J2ME Game JAR Workbench</small></div><span class="pill">Android Control</span></header>
 <main class="wrap">
-<section class="panel"><h2>Máy chủ</h2><div class="row"><input id="token" type="password" placeholder="API token (AURORA_TOKEN)"><button id="save">Lưu token</button></div><p class="muted">Token được lưu trên trình duyệt thiết bị này. Chỉ kết nối qua mạng tin cậy/HTTPS.</p><div id="status"></div></section>
+<section class="panel"><h2>Máy chủ</h2><div class="row"><input id="token" type="password" placeholder="API token (AURORA_TOKEN)"><button id="save">Lưu token</button><button id="verify" type="button">Kiểm tra quyền</button></div><p class="muted">Token được lưu trên trình duyệt thiết bị này. Không gửi token cho bất kỳ ai. Dùng nút “Kiểm tra quyền” để xác nhận token có khớp AURORA_TOKEN trên máy chủ hay không.</p><div id="status"></div></section>
 <section class="panel"><h2>1. Nạp game JAR</h2><div class="row"><input id="jar" type="file" accept=".jar,application/java-archive"><button id="upload">Tải JAR lên</button></div></section>
 <section class="panel"><h2>2. Dự án</h2><div class="row"><select id="projects"><option value="">Chọn dự án</option></select><button id="refresh">Làm mới</button></div><div id="projectInfo" class="muted"></div></section>
 <section class="panel"><h2>3. Tác vụ</h2><div class="grid">
@@ -39,9 +39,10 @@ a{color:#93c5fd}#status{min-height:24px;color:#a7f3d0}
 <script>
 const $=id=>document.getElementById(id);let selectedProject="",poller=null;
 $("token").value=localStorage.getItem("aurora_token")||"";
-$("save").onclick=()=>{localStorage.setItem("aurora_token",$("token").value.trim());msg("Đã lưu token trên trình duyệt.")};
+$("save").onclick=()=>{const t=$("token").value.trim();if(!t)return msg("Chưa nhập API token.");localStorage.setItem("aurora_token",t);msg("Đã lưu token trên trình duyệt này. Hãy nhấn “Kiểm tra quyền” để xác minh.");};
+$("verify").onclick=async()=>{const t=$("token").value.trim();if(!t)return msg("Chưa nhập API token. Hãy nhập đúng giá trị AURORA_TOKEN trên Render.");try{const r=await fetch("/api/projects",{headers:{Authorization:"Bearer "+t}});if(r.status===401)throw Error("Token không khớp AURORA_TOKEN trên máy chủ (Unauthorized). Kiểm tra lại token trong Render; không gửi token qua chat.");if(!r.ok)throw Error("Máy chủ trả về HTTP "+r.status);const d=await r.json();localStorage.setItem("aurora_token",t);$("projects").innerHTML='<option value="">Chọn dự án</option>'+d.projects.map(p=>`<option value="${p.id}">${esc(p.name)} · ${p.id.slice(0,6)}</option>`).join("");msg("Xác thực thành công. Token đúng và quyền truy cập API hoạt động.");}catch(e){msg(e.message||"Không thể xác minh token.");}};
 function msg(s){$("status").textContent=s}
-async function api(path,opt={}){let h=opt.headers||{};h.Authorization="Bearer "+(localStorage.getItem("aurora_token")||"");if(opt.body && !(opt.body instanceof FormData))h["Content-Type"]="application/json";let r=await fetch(path,{...opt,headers:h});let d=await r.json().catch(()=>({error:"Invalid server response"}));if(!r.ok)throw Error(d.error||r.status);return d}
+async function api(path,opt={}){let h=opt.headers||{};h.Authorization="Bearer "+(localStorage.getItem("aurora_token")||"");if(opt.body && !(opt.body instanceof FormData))h["Content-Type"]="application/json";let r=await fetch(path,{...opt,headers:h});let d=await r.json().catch(()=>({error:"Invalid server response"}));if(!r.ok){if(r.status===401)throw Error("Unauthorized: token trên trình duyệt không khớp AURORA_TOKEN của máy chủ. Nhập lại token và nhấn “Kiểm tra quyền”.");throw Error(d.error||("HTTP "+r.status));}return d}
 async function refresh(){try{let d=await api("/api/projects");$("projects").innerHTML='<option value="">Chọn dự án</option>'+d.projects.map(p=>`<option value="${p.id}">${esc(p.name)} · ${p.id.slice(0,6)}</option>`).join("");msg("Đã kết nối máy chủ.");}catch(e){msg(e.message)}}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 $("refresh").onclick=refresh;
